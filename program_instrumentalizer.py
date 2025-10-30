@@ -1073,7 +1073,7 @@ class RelaxVarsWeightVisitor(c_ast.NodeVisitor):
             self.erase_functions.append(self.current_function)
             if args.verbose:
                 print("Missing information when calling ", funcall_name)
-        else:
+        elif node.args:
             for arg in node.args.exprs:
                 # if isinstance(arg, c_ast.FuncCall):
                 arg = self.visit(arg)
@@ -1258,7 +1258,7 @@ def get_complete_map_to_students_statements(coord, map_stu_stmts, num_unroll, la
             print(last_vars[-1], new_map[last_vars[-1]])
     return new_map
 
-def instrument_file(input_file, output_file, num_unroll, path_map_stu_insts, second_step_vars=None, hierarchical_weights=False, bug_assist=False):
+def instrument_file(input_file, output_file, num_unroll, path_map_stu_insts, second_step_vars=None, hierarchical_weights=False, bug_assist=False, verbose=False):
     output_file, sincludes, includes = make_output_dir(input_file, output_file)#, logfilename, loglibpath)
     if second_step_vars:
         second_step_vars = load_dict(second_step_vars)
@@ -1275,13 +1275,16 @@ def instrument_file(input_file, output_file, num_unroll, path_map_stu_insts, sec
     v = c_ast.NodeVisitor()
     v.visit(ast)
     # ast.show()
-    # exit()
-    # v = VariablesVisitor()
-    v2 = FunctionInlineVisitor(args.verbose)
-    ast = v2.visit(ast)
-    one_line_functions = v2.map_2_initial_lines
-    # ast.show()
-    # exit()
+    # v2 = FunctionInlineVisitor(args.verbose)
+    # ast = v2.visit(ast)
+    # one_line_functions = v2.map_2_initial_lines
+    # # print("One Line Functions:", one_line_functions)
+    # # ast.show()
+    v = FunctionCallInfoVisitor(verbose=verbose)
+    _ = v.visit(ast)    
+    one_line_functions = v.callsite_to_lines # used to be one for one-line functions, now maps all lines executed by a function call
+    # # ast.show()
+    # # exit()
     v = ProgramUnrollerVisitor(inputs, outputs)
     n_ast = v.visit(ast)
     # n_ast.show()
@@ -1331,5 +1334,5 @@ if __name__ == '__main__':
     if args.verbose:
         print(inputs)
         print(outputs)
-    instrument_file(args.inc_prog, args.output_prog, args.num_unroll, args.map_stu_insts, args.second_step_vars, args.hierarchical_weights, args.bug_assist) 
+    instrument_file(args.inc_prog, args.output_prog, args.num_unroll, args.map_stu_insts, args.second_step_vars, args.hierarchical_weights, args.bug_assist, verbose=args.verbose) 
     

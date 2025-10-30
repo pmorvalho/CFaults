@@ -23,7 +23,6 @@ fi
 
 cp $prog_2_check $wdir/$prog_name".c"
 cp prints.* $wdir/.
-cp nondet_vals.c $wdir/.
 cd $wdir
 failed_tests=""
 output_str=""
@@ -71,7 +70,7 @@ do
 	    cd $wdir
 	    if [[ $(grep "This program is correct according to the given set of IO tests." $t_id.pu_out) == "" ]];
 	    then
-		gcc $prog_name-$t_id.c prints.c nondet_vals.c -o $prog_name-$t_id.out &> out.gcc
+		gcc $prog_name-$t_id.c prints.c -o $prog_name-$t_id.out &> out.gcc
 		if [[ -s out.gcc ]];
 		then
 		    #cat $prog_name-$t_id.c

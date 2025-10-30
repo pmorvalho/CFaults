@@ -104,7 +104,8 @@ def get_faults_info(m, pwcnf, m_2_block=None):
                         if args.verbose:
                             print("Adding more iterations to ", v, lines[v])                             
                     break
-
+        elif l in pwcnf.soft_vars:
+            m_2_block.append(-l)                
     if args.verbose:
         print(lines)
     subset_info["lines"] = lines
@@ -266,7 +267,7 @@ def parser():
     parser = argparse.ArgumentParser(prog='oracle.py', formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument('--pwcnf', help='PWCNF formula.')
     parser.add_argument('-nup', '--no_up', action='store_true', default=False, help='Calls the MaxSAT solver (RC2) using the PWCNF formula without considering the partitions present in the formula.')
-    parser.add_argument('-a', '--enum_all', action='store_true', default=False, help='Enumerates all the MaxSAT solutions. Even the ones without the opt cost.')
+    parser.add_argument('-a', '--enum_all', action='store_true', default=False, help='(ATTENTION) This flag enumerates all the diagnoses of the formula, EVEN the ones that are not MaxSAT solutions, i.e., with an nonoptimum cost.')    
     parser.add_argument('-f', '--only_first_solution', action='store_true', default=False, help='Enumerates only the first MaxSAT solution.')    
     parser.add_argument('-ba', '--bug_assist', action='store_true', default=False, help='Enumerates all the MCSes of the WCNF, using PySAT MCS enumerator MCSls.')
     parser.add_argument('--sniper', action='store_true', default=False, help='Check SNIPER\'s results.')        

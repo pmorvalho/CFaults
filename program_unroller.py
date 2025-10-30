@@ -441,7 +441,8 @@ class ProgramUnrollerVisitor(ASTVisitor):
         if isinstance(node.type, c_ast.TypeDecl):
             if self.curr_block is not None:
                 self.blocks_vars[self.curr_block]["decls_id"].append(node_id(node.coord))
-                self.blocks_vars[self.curr_block]["dims"][node.type.declname] = int(node.dim.value)
+                if node.dim:
+                    self.blocks_vars[self.curr_block]["dims"][node.type.declname] = int(node.dim.value)
                 
             self.scope_vars[node.type.declname] = "array_"+node.type.type.names[0]
             self.curr_var = node.type.declname
@@ -533,7 +534,7 @@ class ProgramUnrollerVisitor(ASTVisitor):
             n_func_def_ast = c_ast.FuncDef(node.decl, param_decls, n_body_1, coord)
         else:
             global_vars_inits = []
-            if self.initialize_global_vars:
+            if self.uninitialized_global_vars != []:
                 global_vars_inits = self.initialize_global_vars(node.coord)
                 n_body_1.block_items = global_vars_inits + n_body_1.block_items
                 if self.verbose:
@@ -601,6 +602,7 @@ class ProgramUnrollerVisitor(ASTVisitor):
             n_func_def_ast = c_ast.FuncDef(node.decl, param_decls, c_ast.Compound(block, coord), coord)
         self.test_id = None
         self.stmts_before_goto = None
+        self.curr_func_name = None
         return n_func_def_ast
 
     def visit_FuncCall(self, node):

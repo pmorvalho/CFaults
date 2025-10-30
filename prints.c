@@ -106,3 +106,9 @@ int printFloat(char* str, int offset, float f){
   str[offset+1]='\0';
   return offset;
 }
+
+// functions that introduce nondeterministic values in CBMC
+int nondet_int() {}
+char nondet_char() {}
+float nondet_float() {}
+bool nondet_bool() {}

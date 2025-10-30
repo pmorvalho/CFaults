@@ -62,7 +62,7 @@ sanity_check(){
         aux_dir=$d"/faults/cbmc-$faults_index"
 	mkdir -p $aux_dir
 	runsolver/src/runsolver -o $aux_dir/out.o -w $aux_dir/watcher.w -v $aux_dir/var.v -W $TIMEOUT --rss-swap-limit $MEMOUT \
-				      cbmc/src/cbmc/cbmc $new_p prints.c --unwind $NUM_UNROLL --16 
+	cbmc/src/cbmc/cbmc $new_p prints.c --unwind $NUM_UNROLL --16
 	if [[ $(grep "FAILURE" $aux_dir/out.o) == "" ]];
         then
 	    continue;
@@ -94,22 +94,26 @@ CBMC_bounds_check(){
        mkdir -p $aux_dir
     fi
     runsolver/src/runsolver -o $aux_dir/out.o -w $aux_dir/watcher.w -v $aux_dir/var.v -W $TIMEOUT --rss-swap-limit $MEMOUT \
- 				  timeout $TIMEOUT cbmc/src/cbmc/cbmc $1 --16 --unwind $NUM_UNROLL --bounds-check
+    timeout $TIMEOUT cbmc/src/cbmc/cbmc $1 --16 --unwind $NUM_UNROLL --bounds-check --pointer-check
     if [[ $(grep "TIMEOUT=t" $aux_dir"/var.v" ) ]]; then
 	echo "Timeout running CBMC on $1 (Checking Memory Accesses)" | tee -a $3.fdbk
 	exit
     fi
-    out_of_bounds=$(grep -r ".*array_bounds.* FAILURE" $aux_dir"/out.o" | grep -v "output")
-    if [[ $out_of_bounds ]];
+    out_of_bounds=$(grep -r ".*array_bounds.* FAILURE" $aux_dir"/out.o" | grep -v "output" | grep -v "loop_offset")
+    if [[ $out_of_bounds != "" ]];
     then 
 	if [[ $(echo $out_of_bounds | grep  "__input") ]];
 	then
 	    echo "$2: Scanf is accessing out-of-bound memory!" | tee -a $3.fdbk
 	else
-	    echo "$2: Some array is accessing out-of-bound memory!"	 | tee -a $3.fdbk
+	    echo "$2: Some array is accessing out-of-bound memory:"	 | tee -a $3.fdbk
+	    echo "$out_of_bounds" | tail -n 1 | tee -a $3.fdbk	    	    
 	fi
-	exit
-    fi    
+    else
+	echo "Check if all functions are being called properly!" | tee -a $3.fdbk
+    fi
+    echo "SUCCESS"
+    exit
 }
 
 Oracle(){
@@ -208,7 +212,7 @@ instrumentalization_step(){
     else
 	if [[ $TCAS == 1 ]];
 	then
-	    tests_2_use="--test_dir $dataset_dir --traces_dir $traces_dir/$p -hw "
+	    tests_2_use="--test_dir $dataset_dir --traces_dir $traces_dir/$p" # -hw "
 	else
 	    init_check=$(bash check_unrolled_tests.sh $prog $dataset_dir/tests/$IPA 2> err.txt | grep -v "timeout" )
             if [[ -f err.txt ]];
@@ -229,7 +233,7 @@ instrumentalization_step(){
     fi
     python3 program_instrumentalizer.py -ip $prog -o $new_p $tests_2_use -msi $stmts_map -nu $NUM_UNROLL $ss_vars >& $d/$p.pi-out
     if [[ $? = 0 ]]; then
-	gcc $d/prints.c $d/nondet_vals.c $new_p -o $d/$p.gcc-out >& $d/$p.pi-gcc
+	gcc $d/prints.c $new_p -o $d/$p.gcc-out >& $d/$p.pi-gcc
 	if [[ $? = 0 ]]; then
 	    # Next CFaults will call CBMC
 	    return
@@ -294,7 +298,6 @@ CFaults_pipeline(){
     stmts_map=$d/$p".pkl.gz"
     faults_dict=$d"/localized_faults.pkl.gz"
     cp prints* $d/.
-    cp nondet_vals.c $d/.    
     if [[ $VERBOSE ]];
     then
 	echo "Instrumentalizing $p"
@@ -475,13 +478,13 @@ case $key in
 	    shift
     ;;    
     -h|--help)
-	echo "USAGE: $0 [-cp|--correct_progs] [-e|--enum_all] [-ipa|--ipa labX/exY] [-o|--output_dir out_dir/] [-ss|--second_step] [-c|--cpack_ipas] [-t|--tcas] [--iscas] [-td|--test_dir dir/] [-to|--timeout] [-v|--verbose] [-h|--help] [-i|--input program.c] 
+	echo "USAGE: $0 [-cp|--correct_progs] [-e|--enum_all_non_maxsat_solutions] [-ipa|--ipa labX/exY] [-o|--output_dir out_dir/] [-ss|--second_step] [-c|--cpack_ipas] [-t|--tcas] [--iscas] [-td|--test_dir dir/] [-to|--timeout] [-v|--verbose] [-h|--help] [-i|--input program.c] 
     	Options:
 	--> -c|--cpack_ipas -- to use C-Pack-IPAs dataset (Default).
 	--> -t|--tcas -- to run CFaults on TCAS benchmark.
 	--> --iscas -- To run CFaults on ICAS85 bechmark. In this benchmark, CFaults only runs the MaxSAT oracle on this benchmark.
-	--> -cp|--correct_progs -- to run CFaults on correct programs. With this option, CFaults uses the entire test suite.	
-	--> -a|--enum_all -- Enumerates all the WCNF solutions, even the ones with nonoptimum cost.
+	--> -cp|--correct_progs -- to run CFaults on correct programs. With this option, CFaults uses the entire test suite.
+0	--> -a|--enum_all_non_maxsat_solutions -- (ATTENTION) This flag enumerates all the diagnoses of the formula, EVEN the ones that are not MaxSAT solutions, i.e., with non-optimum cost.
 	--> -e|--ipa labX/exY -- The name of C-Pack-IPA's lab and exercise. E.g. lab02/ex01
 	--> -o|--output_dir out_dir/  -- path to output directory.
 	--> -nu|--num_unroll NUM  -- Number to unroll the program's loops/functions. E.g. -nu 3.

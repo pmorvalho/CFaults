@@ -118,17 +118,21 @@ CBMC_bounds_check(){
 	echo "Timeout running CBMC on $1 (Checking Memory Accesses)" | tee -a $3.fdbk
 	exit
     fi
-    out_of_bounds=$(grep -r ".*array_bounds.* FAILURE" $aux_dir"/out.o" | grep -v "output")
-    if [[ $out_of_bounds ]];
+    out_of_bounds=$(grep -r ".*array_bounds.* FAILURE" $aux_dir"/out.o" | grep -v "output" | grep -v "loop_offset")
+    if [[ $out_of_bounds != "" ]];
     then 
 	if [[ $(echo $out_of_bounds | grep  "__input") ]];
 	then
 	    echo "$2: Scanf is accessing out-of-bound memory!" | tee -a $3.fdbk
 	else
-	    echo "$2: Some array is accessing out-of-bound memory!"	 | tee -a $3.fdbk
+	    echo "$2: Some array is accessing out-of-bound memory:"	 | tee -a $3.fdbk
+	    echo "$out_of_bounds" | tail -n 1 | tee -a $3.fdbk	    	    
 	fi
-	#exit
-    fi    
+    else
+	echo "Check if all functions are being called properly!" | tee -a $3.fdbk
+    fi
+    # echo "SUCCESS"
+    # exit
 }
 
 Oracle(){
@@ -233,7 +237,7 @@ instrumentalization_step(){
    
     python3 program_instrumentalizer.py -ip $prog -o $new_p $tests_flags -msi $stmts_map -nu $NUM_UNROLL >& $d/$t_num.pi-out
     if [[ $? = 0 ]]; then
-	gcc $d/../prints.c $d/../nondet_vals.c $new_p -o $d/$t_num.gcc-out >& $d/$t_num.pi-gcc
+	gcc $d/../prints.c $new_p -o $d/$t_num.gcc-out >& $d/$t_num.pi-gcc
 	if [[ $? = 0 ]]; then
 	    # Next BugAssist will call CBMC
 	    return
@@ -289,7 +293,6 @@ BugAssist_pipeline(){
     stmts_map=$d/$p".pkl.gz"
     faults_dict=$d"/localized_faults.pkl.gz"
     cp prints* $d/.
-    cp nondet_vals.c $d/.    
     tests_list=$(find $dataset_dir/tests/$IPA/*.in -maxdepth 0 -type f);
     if [[ $CORRECT_PROG == 1 ]];
     then
@@ -345,7 +348,6 @@ BugAssist_pipeline(){
 	d=$output_dir
 	mkdir -p $output_dir/$t_num
 	cp prints* $output_dir/$t_num/.
-	cp nondet_vals.c $output_dir/$t_num/. 	
 	if [[ -f $output_dir/$t_num/$t_num.fdbk ]];
 	then	
 	    rm $output_dir/$t_num/$t_num.fdbk
@@ -391,7 +393,7 @@ BugAssist_pipeline(){
 	then
 	    CBMC_bounds_check $new_p $output_dir/$t_num $output_dir/$t_num/$t_num
 	fi
-	rm $output_dir/$t_num/prints* $output_dir/$t_num/nondet_vals.c
+	rm $output_dir/$t_num/prints* 
     done
     
     d=$output_dir

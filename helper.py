@@ -12,6 +12,7 @@
 from __future__ import print_function
 import sys, os
 import re
+from collections import defaultdict, deque
 from copy import deepcopy
 import argparse
 from sys import argv
@@ -684,6 +685,311 @@ class FunctionInlineVisitor(ASTVisitor):
         else:
             node = self.generic_visit(node)
             return node
+
+class FunctionInlineVisitor(ASTVisitor):
+    # Visitor that inlines all one-line functions, i.e. functions that are simply a return statement. Ignoring ternary ops.
+    def __init__(self, verbose):
+        self.inline_functions = {}
+        self.map_2_initial_lines = {}
+        self.verbose = verbose
+        super().__init__()
+
+    def visit_FileAST(self, node):
+        #print('****************** Found FileAST Node with Parent Node ****************')
+        n_ext = []
+        fakestart_pos = -1 #for the case of our injected function which do not have the fakestart function in their ast
+        for e in range(len(node.ext)):
+            x = node.ext[e]
+            # n_ext.append(self.visit(x, node_id(x.coord)))
+            n_ext.append(x)
+            if isinstance(x, c_ast.FuncDef) and "fakestart" in x.decl.type.type.declname:
+                fakestart_pos=e
+                break
+            
+        for e in range(fakestart_pos+1, len(node.ext)):
+            x = node.ext[e]
+            xv = self.visit(x)
+            if not (isinstance(xv, c_ast.FuncDef) and xv.decl.name in self.inline_functions.keys()):                
+                n_ext.append(xv)
+
+        n_file_ast = c_ast.FileAST(n_ext)
+        return n_file_ast
         
+    def visit_FuncDef(self, node):
+        # Check if the function has only one statement and it is a return statement
+        if (
+            isinstance(node.body, c_ast.Compound)
+            and len(node.body.block_items) == 1
+            and isinstance(node.body.block_items[0], c_ast.Return)            
+        ):
+            if isinstance(node.body.block_items[0].expr, c_ast.TernaryOp):
+                return node
+            func_name = node.decl.name
+            return_expr = node.body.block_items[0].expr
+            self.inline_functions[func_name] = (node.decl, return_expr)
+            return node    
+        else:
+            node.body = self.visit(node.body)
+            return node
+
+    def visit_FuncCall(self, node):
+        # Replace function calls with the inlined return expression
+        if isinstance(node.name, c_ast.ID) and node.name.name in self.inline_functions:
+            decl, return_expr = self.inline_functions[node.name.name]
+            # Perform variable substitution
+            if node.args:
+                for i, arg in enumerate(node.args.exprs):
+                    if isinstance(arg, c_ast.ID):
+                        # Substitute variable names
+                        arg.name = decl.decl.type.args.params[i].name
+            return_expr = deepcopy(return_expr)
+            c = int(str(node.coord).split(":")[1])
+            oneline_func_name = decl.type.type.declname
+            orig_ln = int(str(return_expr.coord).split(":")[1])
+            if c not in self.map_2_initial_lines.keys():
+                self.map_2_initial_lines[c] = [(orig_ln, oneline_func_name)]
+            else:
+                self.map_2_initial_lines[c].append((orig_ln, oneline_func_name))
+            if self.verbose:
+                print("Lineno {ln} inlining {fn} (lineno {ln2})".format(ln=c, fn=oneline_func_name, ln2=orig_ln))
+            return_expr.coord = node.coord
+            
+            return return_expr
+        else:
+            node = self.generic_visit(node)
+            return node
+
+class FunctionCallInfoVisitor(c_ast.NodeVisitor):
+    """
+    Records, for each callsite line (FuncCall or If), the lines that can execute
+    because of that site. For function calls: transitive lines of callees.
+    For if-statements: union of all executable lines in then/else (attributed to
+    the current function) plus transitive lines from any calls inside those branches.
+
+    After v.visit(ast):
+      - callsite_to_lines: {line_number: [(line, func_name), ...]}
+          * for FuncCall key: pairs for callee closure (transitive)
+          * for If key: pairs for current function's branch lines + any callee closures inside
+      - callsite_calltree: {callsite_line: {'func': name, 'lines': [...], 'calls': [...]}}
+          * populated for function-call sites (unchanged)
+      - call_graph:        {func_name: [callee_name, ...]}
+      - func_exec_lines:   {func_name: set(int)}
+      - func_defs:         {func_name: c_ast.FuncDef}
+    """
+
+    EXEC_NODE_TYPES = (
+        c_ast.FuncCall, c_ast.Assignment, c_ast.Return,
+        c_ast.If, c_ast.While, c_ast.For, c_ast.DoWhile,
+        c_ast.Switch, c_ast.Case, c_ast.Default,
+        c_ast.Break, c_ast.Continue, c_ast.Goto, c_ast.Label,
+        c_ast.UnaryOp, c_ast.TernaryOp, c_ast.Cast, c_ast.Decl
+    )
+
+    def __init__(self, verbose=False, max_tree_depth=64):
+        super().__init__()
+        self.verbose = verbose
+        self.max_tree_depth = max_tree_depth
+
+        self.func_defs = {}                          # name -> FuncDef
+        self.func_exec_lines = defaultdict(set)      # name -> set(line)
+        self._func_direct_calls = defaultdict(list)  # name -> list[(callee_name, call_node)]
+        self.call_graph = defaultdict(list)          # name -> [callee_name, ...]
+        self.callsite_to_lines = {}                  # callsite_line -> list[(line, func_name)]
+        self.callsite_calltree = {}                  # callsite_line -> nested dict
+
+        # perf / anti-recursion caches
+        self._closure_cache = {}     # func -> {name: set(lines)} (transitive)
+        self._calltree_cache = {}    # func -> calltree dict
+
+        # track current function context (for attributing branch lines)
+        self._func_stack = []
+
+        # Back-compat alias with your previous code
+        self.map_2_initial_lines = self.callsite_to_lines
+
+    # ---------- helpers ----------
+
+    @staticmethod
+    def _line_of(node):
+        coord = getattr(node, 'coord', None)
+        if not coord:
+            return None
+        try:
+            return int(str(coord).split(':')[1])
+        except Exception:
+            return None
+
+    @staticmethod
+    def _call_name(call_node):
+        if isinstance(call_node.name, c_ast.ID):
+            return call_node.name.name
+        return None
+
+    def _collect_lines_and_calls(self, start_node):
+        """
+        Collect executable line numbers and function-call nodes reachable
+        within the subtree rooted at start_node.
+        Returns (set(lines), list(call_nodes)).
+        """
+        lines, calls = set(), []
+
+        class _SubtreeVisitor(c_ast.NodeVisitor):
+            def __init__(self, outer):
+                self.outer = outer
+            def generic_visit(self, n):
+                if isinstance(n, FunctionCallInfoVisitor.EXEC_NODE_TYPES):
+                    ln = self.outer._line_of(n)
+                    if ln is not None:
+                        lines.add(ln)
+                super().generic_visit(n)
+            def visit_FuncCall(self, n):
+                calls.append(n)
+                self.generic_visit(n)
+
+        _SubtreeVisitor(self).visit(start_node)
+        return lines, calls
+
+    # ---------- iteration-based transitive closure (no recursion) ----------
+
+    def _transitive_lines_iter(self, root_func):
+        if root_func in self._closure_cache:
+            return self._closure_cache[root_func]
+        if root_func not in self.func_defs:
+            self._closure_cache[root_func] = {}
+            return {}
+        result = {root_func: set(self.func_exec_lines.get(root_func, set()))}
+        stack = [root_func]
+        seen = set([root_func])
+        while stack:
+            f = stack.pop()
+            for callee, _node in self._func_direct_calls.get(f, []):
+                if not callee or callee not in self.func_defs:
+                    continue
+                if callee not in result:
+                    result[callee] = set(self.func_exec_lines.get(callee, set()))
+                if callee not in seen:
+                    seen.add(callee)
+                    stack.append(callee)
+        self._closure_cache[root_func] = result
+        return result
+
+    # ---------- depth-capped call tree (for function-call sites) ----------
+
+    def _calltree_limited(self, func_name, depth=0, seen=None):
+        if func_name in self._calltree_cache:
+            return self._calltree_cache[func_name].copy()
+        if func_name not in self.func_defs:
+            node = {'func': func_name, 'lines': [], 'calls': []}
+            self._calltree_cache[func_name] = node
+            return node.copy()
+        if seen is None:
+            seen = set()
+        node = {
+            'func': func_name,
+            'lines': sorted(self.func_exec_lines.get(func_name, set())),
+            'calls': []
+        }
+        if depth >= self.max_tree_depth:
+            node['calls'].append({'func': '…', 'lines': [], 'calls': []})
+            self._calltree_cache[func_name] = node
+            return node.copy()
+        new_seen = set(seen)
+        new_seen.add(func_name)
+        for callee, _ in self._func_direct_calls.get(func_name, []):
+            if not callee:
+                continue
+            if callee in new_seen:
+                node['calls'].append({'func': callee, 'lines': [], 'calls': []})
+            else:
+                node['calls'].append(self._calltree_limited(callee, depth + 1, new_seen))
+        self._calltree_cache[func_name] = node
+        return node.copy()
+
+    # ---------- visitor methods ----------
+
+    def visit_FileAST(self, node):
+        # 1) Index all FuncDefs.
+        for ext in getattr(node, 'ext', []) or []:
+            if isinstance(ext, c_ast.FuncDef):
+                self.func_defs[ext.decl.name] = ext
+
+        # 2) Per-function direct lines & direct callees.
+        for name, fdef in self.func_defs.items():
+            lines, calls = self._collect_lines_and_calls(fdef.body)
+            self.func_exec_lines[name].update(lines)
+            for cnode in calls:
+                callee = self._call_name(cnode)
+                self._func_direct_calls[name].append((callee, cnode))
+                if callee:
+                    self.call_graph[name].append(callee)
+
+        # 3) Walk to record callsite summaries.
+        for ext in getattr(node, 'ext', []) or []:
+            self.visit(ext)
+        return node
+
+    def visit_FuncDef(self, node):
+        self._func_stack.append(node.decl.name)
+        try:
+            self.generic_visit(node)
+        finally:
+            self._func_stack.pop()
+
+    def visit_FuncCall(self, node):
+        callee = self._call_name(node)
+        callsite_ln = self._line_of(node)
+        if callee and callsite_ln is not None:
+            trans = self._transitive_lines_iter(callee)
+            flat = sorted({(ln, fn) for fn, lines in trans.items() for ln in lines})
+            # merge with any existing entry for this line (e.g., if also an 'if' on same line)
+            prev = set(self.callsite_to_lines.get(callsite_ln, []))
+            prev.update(flat)
+            self.callsite_to_lines[callsite_ln] = sorted(prev)
+            self.callsite_calltree[callsite_ln] = self._calltree_limited(callee)
+            if self.verbose:
+                total = sum(len(v) for v in trans.values())
+                print(f"call @ {callsite_ln}: {callee} → {total} reachable line(s), "
+                      f"{len(trans)} function(s) in closure.")
+        self.generic_visit(node)
+
+    def visit_If(self, node):
+        """
+        For an if-statement at line L, record into callsite_to_lines[L]:
+          - all executable lines within then/else (as belonging to current function)
+          - plus transitive lines from any function calls within those branches
+        """
+        ln = self._line_of(node)
+        if ln is not None and self._func_stack:
+            current_func = self._func_stack[-1]
+            gathered = set()
+
+            # process both branches
+            for branch in (node.iftrue): # , node.iffalse):
+                if not branch:
+                    continue
+                # direct lines inside the branch
+                lines, calls = self._collect_lines_and_calls(branch)
+                for b_ln in lines:
+                    gathered.add((b_ln, current_func))
+                # fold in transitive lines for calls inside the branch
+                for cnode in calls:
+                    callee = self._call_name(cnode)
+                    if not callee:
+                        continue
+                    trans = self._transitive_lines_iter(callee)
+                    for fn, f_lines in trans.items():
+                        for f_ln in f_lines:
+                            gathered.add((f_ln, fn))
+
+            if gathered:
+                prev = set(self.callsite_to_lines.get(ln, []))
+                prev.update(gathered)
+                self.callsite_to_lines[ln] = sorted(prev)
+                if self.verbose:
+                    print(f"if    @ {ln}: +{len(gathered)} line(s) (branches + transitive calls)")
+
+        # keep traversing so nested sites also get recorded
+        self.generic_visit(node)
+
 if __name__ == '__main__':
     pass

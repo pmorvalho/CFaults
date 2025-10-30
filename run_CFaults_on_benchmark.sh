@@ -197,7 +197,7 @@ case $key in
 	    shift
     ;;
     -a|--enum_all)
-	    ENUM_ALL="--enum_all"
+	    ss_flags="--enum_all"
 	    shift
     ;;
     --iscas)
@@ -241,7 +241,7 @@ case $key in
 	--> -t|--tcas -- to run CFaults on TCAS benchmark.
 	--> --iscas -- To run CFaults on ICAS85 bechmark. In this benchmark, CFaults only runs the MaxSAT oracle on this benchmark.
 	--> -cp|--correct_progs -- to run CFaults on correct programs. With this option, CFaults uses the entire test suite.	
-	--> -a|--enum_all -- Enumerates all the WCNF solutions, even the ones with nonoptimum cost.
+	--> -a|--enum_all -- (ATTENTION) This flag enumerates all the diagnoses of the formula, EVEN the ones that are not MaxSAT solutions, i.e., with non-optimum cost.
 	--> -rs|--repr_subset -- Runs CFaults only on a representative subset of the chosen benchmark.
 	--> -ss|--second_step -- Instrumentalizes the programs a second time introducing nondeterminism.
 	--> -to|--timeout 3600s -- to specify the timeout for CBMC, RC2, in seconds. The default is 3600s.
@@ -260,7 +260,7 @@ esac
 done
 
 method_name="CFaults"
-ss_flags=" -to "$TIMEOUT
+ss_flags=$ss_flags" -to "$TIMEOUT
 if [[ $SECOND_STEP -eq 1 ]];
 then
     method_name=$method_name"-Refined"
