@@ -70,7 +70,7 @@ do
 	    cd $wdir
 	    if [[ $(grep "This program is correct according to the given set of IO tests." $t_id.pu_out) == "" ]];
 	    then
-		gcc $prog_name-$t_id.c prints.c -o $prog_name-$t_id.out &> out.gcc
+		gcc $prog_name-$t_id.c prints.c -Wno-return-type -o $prog_name-$t_id.out &> out.gcc
 		if [[ -s out.gcc ]];
 		then
 		    #cat $prog_name-$t_id.c

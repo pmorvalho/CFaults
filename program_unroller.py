@@ -370,6 +370,8 @@ class ProgramUnrollerVisitor(ASTVisitor):
         # print('****************** Found Decl Node *******************')
         if not isinstance(node.type, c_ast.TypeDecl):
             # because it can be other type of declaration. Like func declarations.
+            if isinstance(node.type, c_ast.FuncDecl):
+                return node
             node.type = self.visit(node.type)
             if isinstance(node.type, c_ast.Enum):
                 # Enum are declared in the var_info.h file!
@@ -856,8 +858,10 @@ def instrument_file(input_file, output_file, assertions, verbose):
     v = c_ast.NodeVisitor()
     v.visit(ast)
     # ast.show()
-    v2 = FunctionInlineVisitor(args.verbose)
-    ast = v2.visit(ast)    
+    # v2 = FunctionInlineVisitor(args.verbose)
+    # ast = v2.visit(ast)
+    v2 = FunctionCallInfoVisitor(verbose=verbose)
+    ast = v2.visit(ast)        
     # exit()
     # v = VariablesVisitor()
     v = ProgramUnrollerVisitor(inputs, outputs, assertions, verbose)
