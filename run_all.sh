@@ -28,13 +28,17 @@ echo
 echo
 echo "===== TCAS ====="
 echo
-time bash run_CFaults_on_benchmark.sh --tcas  --timeout $TIMEOUT | tee logs/CFaults-TCAS.log
+time bash run_CFaults_on_benchmark.sh --tcas -hw --timeout $TIMEOUT | tee logs/CFaults-TCAS.log
+
+# run CFaults on TCAS with max coverage (for finding injected bugs, i.e., not minimal)
+
+time bash run_CFaults_on_benchmark.sh --tcas -mc --timeout $TIMEOUT | tee logs/CFaults-TCAS.log
 
 # run CFaults on C-Pack-IPAs
 echo
 echo "===== C-Pack-IPAs ====="
 echo
-time bash run_CFaults_on_benchmark.sh  --timeout $TIMEOUT | tee logs/CFaults-CPackIPAs.log
+time bash run_CFaults_on_benchmark.sh -hw --timeout $TIMEOUT | tee logs/CFaults-CPackIPAs.log
 
 
 # CFaults-Refined
@@ -45,13 +49,13 @@ echo
 echo
 echo "===== TCAS ====="
 echo
-time bash run_CFaults_on_benchmark.sh --tcas -ss  --timeout $TIMEOUT | tee logs/CFaults-TCAS.log
+time bash run_CFaults_on_benchmark.sh --tcas -ss -hw --timeout $TIMEOUT | tee logs/CFaults-TCAS.log
 
 # run CFaults-Refined on C-Pack-IPAs
 echo
 echo "===== C-Pack-IPAs ====="
 echo
-time bash run_CFaults_on_benchmark.sh -ss  --timeout $TIMEOUT | tee logs/CFaults-CPackIPAs.log
+time bash run_CFaults_on_benchmark.sh -ss -hw --timeout $TIMEOUT | tee logs/CFaults-CPackIPAs.log
 
 
 # BugAssist
@@ -62,13 +66,13 @@ echo
 echo
 echo "===== TCAS ====="
 echo
-time bash run_BugAssist_on_benchmark.sh -t  --timeout $TIMEOUT | tee logs/BugAssist-TCAS.log
+time bash run_BugAssist_on_benchmark.sh -t -hw --timeout $TIMEOUT | tee logs/BugAssist-TCAS.log
 
 # run BugAssist on C-Pack-IPAs
 echo
 echo "===== C-Pack-IPAs ====="
 echo
-time bash run_BugAssist_on_benchmark.sh  --timeout $TIMEOUT | tee logs/BugAssist-CPackIPAs.log
+time bash run_BugAssist_on_benchmark.sh -hw --timeout $TIMEOUT | tee logs/BugAssist-CPackIPAs.log
 
 # SNIPER
 echo
@@ -78,13 +82,13 @@ echo
 echo
 echo "===== TCAS ====="
 echo
-time bash run_SNIPER_on_benchmark.sh -t  --timeout $TIMEOUT | tee logs/SNIPER-TCAS.log
+time bash run_SNIPER_on_benchmark.sh -t -hw --timeout $TIMEOUT | tee logs/SNIPER-TCAS.log
 
 # run SNIPER on C-Pack-IPAs
 echo
 echo "===== C-Pack-IPAs ====="
 echo
-time bash run_SNIPER_on_benchmark.sh  --timeout $TIMEOUT | tee logs/SNIPER-CPackIPAs.log
+time bash run_SNIPER_on_benchmark.sh -hw --timeout $TIMEOUT | tee logs/SNIPER-CPackIPAs.log
 
 echo
 echo "------------------ DEALING WITH RESULTS ------------------"

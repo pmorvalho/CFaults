@@ -1,3 +1,4 @@
+
 # CFaults: FM 2024 Experiments - Reproducibility Instructions
 
 This is the implementation of _CFaults: Model-Based Diagnosis for Fault Localization in C with Multiple Test Cases_ [1] accepted at Formal Methods (FM) 2024.
@@ -72,22 +73,22 @@ To run the motivating example from our paper:
 
 #### CFaults
 ```
-./CFaults.sh -i examples/fm2024_example.c -o motivating_example_CFaults -nu 3 -e lab02/ex01 -v
+./CFaults.sh -i examples/fm2024_example.c -o motivating_example_CFaults -nu 3 -e lab02/ex01 -v -hw
 ```
 
 #### CFaults-Refined
 ```
-./CFaults.sh -i examples/fm2024_example.c -o motivating_example_CFaults-Refined -nu 3 -e lab02/ex01 -ss -v
+./CFaults.sh -i examples/fm2024_example.c -o motivating_example_CFaults-Refined -nu 3 -e lab02/ex01 -ss -v -hw
 ```
 
 #### BugAssist
 ```
-./BugAssist.sh -i examples/fm2024_example.c -o motivating_example_BugAssist -nu 3 -e lab02/ex01 -v
+./BugAssist.sh -i examples/fm2024_example.c -o motivating_example_BugAssist -nu 3 -e lab02/ex01 -v -hw
 ```
 
 #### SNIPER
 ```
-./SNIPER.sh -i examples/fm2024_example.c -o motivating_example_SNIPER -nu 3 -e lab02/ex01 -v
+./SNIPER.sh -i examples/fm2024_example.c -o motivating_example_SNIPER -nu 3 -e lab02/ex01 -v -hw
 ```
 
 ### OPTION #2 (OUR RECOMMENDATION) 

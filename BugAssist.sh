@@ -27,7 +27,7 @@ sanity_check(){
     fi
     if [[ $CORRECT_PROG == 1 ]];
     then
-	tests_flags=" -upt -hw "
+	tests_flags=" -upt $HW $MAX_COVERAGE"
 	if [[ $TCAS == 1 ]];
 	then
 	    tests_flags=$tests_flags" --test_dir $dataset_dir --traces_dir $traces_dir/$p"
@@ -37,10 +37,9 @@ sanity_check(){
     else
 	if [[ $TCAS == 1 ]];
 	then
-	    tests_flags=" --test_dir $dataset_dir --traces_dir $traces_dir/$p -hw "
+	    tests_flags=" --test_dir $dataset_dir --traces_dir $traces_dir/$p $HW $MAX_COVERAGE"
 	else
-	    tests_flags=" -t $tests_2_use -e $IPA -hw "
-	    # tests_flags=" -upt -e $IPA -hw "	    
+	    tests_flags=" -t $tests_2_use -e $IPA $HW $MAX_COVERAGE"
 	fi
     fi    
     mkdir -p $d/faults
@@ -216,10 +215,10 @@ instrumentalization_step(){
     d=$2
     new_p=$3
     stmts_map=$4
-    tests_flags="-t "$t_num
+    tests_flags="-t "$t_num" "$MAX_COVERAGE
     if [[ $CORRECT_PROG == 1 ]];
     then
-	tests_flags=$tests_flags" -upt -hw "
+	tests_flags=$tests_flags" -upt $HW "
 	if [[ $TCAS == 1 ]];
 	then
 	    tests_flags=$tests_flags" --test_dir $dataset_dir --traces_dir $traces_dir/$p"
@@ -229,9 +228,9 @@ instrumentalization_step(){
     else
 	if [[ $TCAS == 1 ]];
 	then
-	    tests_flags=$tests_flags" --test_dir $dataset_dir --traces_dir $traces_dir/$p -hw "
+	    tests_flags=$tests_flags" --test_dir $dataset_dir --traces_dir $traces_dir/$p $HW "
 	else
-	    tests_flags=$tests_flags" -e $IPA -hw "
+	    tests_flags=$tests_flags" -e $IPA $HW "
 	fi
     fi
    
@@ -418,6 +417,10 @@ case $key in
 	    CORRECT_PROG=1
 	    shift
     ;;
+    -hw|--hierarchical_weights)
+	    HW="-hw"
+	    shift
+    ;;    
     -i|--input)
 	    prog=$2
 	    shift
@@ -428,6 +431,10 @@ case $key in
 	    shift
 	    shift
     ;;
+    -mc|--max_coverage)
+	    MAX_COVERAGE=" --max_coverage "
+	    shift
+    ;;    
     -nu|--num_unroll)
 	    NUM_UNROLL=$2
 	    shift
@@ -461,14 +468,16 @@ case $key in
 	    shift
     ;;    
     -h|--help)
-	echo "USAGE: $0 [-cp|--correct_progs] [-e|--enum_all] [-ipa|--ipa labX/exY] [-o|--output_dir out_dir/] [-c|--cpack_ipas] [-t|--tcas] [-td|--test_dir dir/] [-to|--timeout] [-v|--verbose] [-h|--help] [-i|--input program.c] 
+	echo "USAGE: $0 [-cp|--correct_progs] [-e|--enum_all] [-hw|--hierarchical_weights] [-ipa|--ipa labX/exY] [-o|--output_dir out_dir/] [-c|--cpack_ipas] [-t|--tcas] [-td|--test_dir dir/] [-mc|--max_coverage] [-to|--timeout] [-v|--verbose] [-h|--help] [-i|--input program.c] 
     	Options:
 	--> -c|--cpack_ipas -- to use C-Pack-IPAs dataset (Default).
 	--> -t|--tcas -- to run BugAssist on TCAS benchmark.
-	--> -cp|--correct_progs -- to run BugAssist on correct programs. With this option, BugAssist uses the entire test suite.	
+	--> -cp|--correct_progs -- to run BugAssist on correct programs. With this option, BugAssist uses the entire test suite.
 	--> -a|--enum_all -- Enumerates all the WCNF solutions, even the ones with nonoptimum cost.
 	--> -e|--ipa labX/exY -- The name of C-Pack-IPA's lab and exercise. E.g. lab02/ex01
 	--> -o|--output_dir out_dir/  -- path to output directory.
+        --> -hw|--hierarchical_weights -- Uses hierarchical weights based on the program's AST for the weights of the relaxation variables in the MaxSAT formula.
+	--> -mc|--max_coverage -- Maps each statement S to every other statement that is going to be executed if S is executed. NOTE that this may compromise the minimality of the reported diagnoses.
 	--> -nu|--num_unroll NUM  -- Number to unroll the program's loops/functions. E.g. -nu 3.
 	--> -td|--test_dir test_dir/ -- to specify the path to the test suite
 	--> -to|--timeout 3600s -- to specify the timeout for CBMC, RC2, in seconds. The default is 3600s.

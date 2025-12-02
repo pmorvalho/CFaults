@@ -34,7 +34,7 @@ process_reference_implementations(){
 	    num_unroll=$(cat $initial_dir/$tests_dir/$lab/$ex/$ex.unwind)
 	    total=$((total+1))
 	    mkdir -p $d
-	    runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT ./CFaults.sh -i $progs/$lab/$ex".c" -cp -e $lab/$ex -nu $num_unroll -o $d -v $ss_flags &
+	    runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT ./CFaults.sh -i $progs/$lab/$ex".c" -cp -e $lab/$ex -nu $num_unroll -o $d -v $extra_flags &
 	done
 	wait
     done
@@ -61,10 +61,10 @@ process_C_Pack_IPAs_submissions(){
 		    mkdir -p $d/$p
 		    if [[ $REPR_SUBSET == 0 ]];
 		    then
-			runsolver/src/runsolver -o $d/$p/run.o -w $d/$p/watcher.w -v $d/$p/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./CFaults.sh -i $s -e $lab/$ex -nu $num_unroll -o $d/$p -v $INST_FLAGS $ss_flags &
+			runsolver/src/runsolver -o $d/$p/run.o -w $d/$p/watcher.w -v $d/$p/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./CFaults.sh -i $s -e $lab/$ex -nu $num_unroll -o $d/$p -v $INST_FLAGS $extra_flags &
 		    else
 			echo "Program: "$s
-			runsolver/src/runsolver -o $d/$p/run.o -w $d/$p/watcher.w -v $d/$p/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./CFaults.sh -i $s -e $lab/$ex -nu $num_unroll -o $d/$p -v $INST_FLAGS $ss_flags
+			runsolver/src/runsolver -o $d/$p/run.o -w $d/$p/watcher.w -v $d/$p/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./CFaults.sh -i $s -e $lab/$ex -nu $num_unroll -o $d/$p -v $INST_FLAGS $extra_flags 
 			break
 		     fi
 		done
@@ -83,7 +83,7 @@ process_TCAS_dataset(){
 	v_dir=$progs/$v
 	mkdir -p $d
 	echo "$method_name: Dealing with version $v"
-	runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./CFaults.sh -i $v_dir/tcas.c -nu $num_unroll -t -o $d -v $ss_flags
+	runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./CFaults.sh -i $v_dir/tcas.c -nu $num_unroll -t -o $d -v $extra_flags
 	return
     fi
     for v_dir in $(find $progs/v* -mindepth 0 -maxdepth 0 -type d);
@@ -92,7 +92,7 @@ process_TCAS_dataset(){
 	d=$inst_progs/$v
 	mkdir -p $d
 	echo "$method_name: Dealing with version $v"
-	runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./CFaults.sh -i $v_dir/tcas.c -nu $num_unroll -t -o $d -v $ss_flags &
+	runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./CFaults.sh -i $v_dir/tcas.c -nu $num_unroll -t -o $d -v $extra_flags &
 	total=$((total+1))
 	# &
     done
@@ -181,6 +181,7 @@ ISCAS=0
 CORRECT_PROG=0
 SECOND_STEP=0
 REPR_SUBSET=0
+extra_flags=""
 while [[ $# -gt 0 ]]
 do
 key="$1"
@@ -197,9 +198,14 @@ case $key in
 	    shift
     ;;
     -a|--enum_all)
-	    ss_flags="--enum_all"
+	    extra_flags=$extra_flags" --enum_all "
 	    shift
     ;;
+    -hw|--hierarchical_weights)
+	    extra_flags=$extra_flags" -hw"
+	    HW="--HierarchicalWeights"
+	    shift
+    ;;    
     --iscas)
 	    ISCAS=1
 	    CPACKIPAS=0
@@ -207,6 +213,11 @@ case $key in
 	    dataset_dir="iscas85-mobs"
 	    shift
     ;;
+    -mc|--max_coverage)
+	    extra_flags=$extra_flags" --max_coverage "
+	    MC="--max_coverage"
+	    shift
+    ;;    
     -rs|--repr_subset)
 	    REPR_SUBSET=1
 	    echo "Checking only a subset of the evaluation benchmark!"	
@@ -234,7 +245,7 @@ case $key in
 	    shift
     ;;    
     -h|--help)
-	echo "USAGE: $0 [-e|--enum_all] [-c|--cpack_ipas] [-t|--tcas] [--iscas] [-rs|--repr_subset] [-ss|--second_step] [-to|--timeout] [-h|--help]
+	echo "USAGE: $0 [-e|--enum_all] [-c|--cpack_ipas] [-t|--tcas] [--iscas] [-hw|--hierarchical_weights]  [-rs|--repr_subset] [-ss|--second_step] [-mc|--max_coverage] [-to|--timeout] [-v|--verbose] [-h|--help]
 
     	Options:
 	--> -c|--cpack_ipas -- to use C-Pack-IPAs dataset (Default).
@@ -242,9 +253,12 @@ case $key in
 	--> --iscas -- To run CFaults on ICAS85 bechmark. In this benchmark, CFaults only runs the MaxSAT oracle on this benchmark.
 	--> -cp|--correct_progs -- to run CFaults on correct programs. With this option, CFaults uses the entire test suite.	
 	--> -a|--enum_all -- (ATTENTION) This flag enumerates all the diagnoses of the formula, EVEN the ones that are not MaxSAT solutions, i.e., with non-optimum cost.
+        --> -hw|--hierarchical_weights -- Uses hierarchical weights based on the program's AST for the weights of the relaxation variables in the MaxSAT formula.
+	--> -mc|--max_coverage -- Maps each statement S to every other statement that is going to be executed if S is executed. NOTE that this may compromise the minimality of the reported diagnoses.
 	--> -rs|--repr_subset -- Runs CFaults only on a representative subset of the chosen benchmark.
 	--> -ss|--second_step -- Instrumentalizes the programs a second time introducing nondeterminism.
 	--> -to|--timeout 3600s -- to specify the timeout for CBMC, RC2, in seconds. The default is 3600s.
+	--> -v|--verbose -- Turns on verbosity mode.
 	--> -h|--help -- to print this message"
 	exit
     shift
@@ -260,43 +274,43 @@ esac
 done
 
 method_name="CFaults"
-ss_flags=$ss_flags" -to "$TIMEOUT
+extra_flags=$extra_flags" -to "$TIMEOUT
 if [[ $SECOND_STEP -eq 1 ]];
 then
     method_name=$method_name"-Refined"
-    ss_flags=$ss_flags" -ss "
+    extra_flags=$extra_flags" -ss "
 fi
 
 if [[ $CORRECT_PROG == 1 ]];
 then
-    echo "$method_name: Checking the reference implementations"
+    echo "$method_name: Checking the reference implementations of C-Pack-IPAs $HW $MC"
     progs=$dataset/"reference_implementations"
-    inst_progs=$tmp_dir/"C-Pack-IPAs/reference_implementations/$method_name"
+    inst_progs=$tmp_dir/"C-Pack-IPAs$HW$MC/reference_implementations/$method_name"
     process_reference_implementations
     echo
     echo
 
-    echo "$method_name: Checking the correct programs"
+    echo "$method_name: Checking the correct programs of C-Pack-IPAs $HW $MC"
     progs=$dataset/"correct_submissions"
-    inst_progs=$tmp_dir/"C-Pack-IPAs/correct_submissions/$method_name"
+    inst_progs=$tmp_dir/"C-Pack-IPAs$HW$MC/correct_submissions/$method_name"
     INST_FLAGS="-cp"
     process_C_Pack_IPAs_submissions
     echo
     echo
     
     summary
-    echo "$method_name: Computations on the correct programs are over."
+    echo "$method_name: Computations on the correct programs of C-Pack-IPAs are over! $HW $MC"
 else
     if [[ $TCAS == 1 ]];
     then
 	dataset_dir="tcas"
 	initial_dir=$(pwd)
-	echo "$method_name: Checking the TCAS dataset"	
+	echo "$method_name: Checking the TCAS dataset $HW $MC"	
 	progs=$dataset_dir/"versions"
-	inst_progs=$tmp_dir/"tcas/$method_name"
+	inst_progs=$tmp_dir/"tcas$HW$MC/$method_name"
 	process_TCAS_dataset
 	summary
-	echo "$method_name: Computations on the TCAS dataset are over."
+	echo "$method_name: Computations on the TCAS dataset are over! $HW $MC"
     else
 	if [[ $ISCAS == 1 ]];
 	then
@@ -307,13 +321,13 @@ else
 	    summary 
 	    echo "$method_name: All instances from ISCAS 85 have been analyzed."
 	else
-	    echo "$method_name: Checking all incorrect submissions"
+	    echo "$method_name: Checking all incorrect submissions of C-Pack-IPAs $HW $MC"
 	    progs=$dataset/"semantically_incorrect_submissions"
-	    inst_progs=$tmp_dir/"C-Pack-IPAs/incorrect_submissions/$method_name/"
+	    inst_progs=$tmp_dir/"C-Pack-IPAs$HW$MC/incorrect_submissions/$method_name/"
 	    INST_FLAGS=""
 	    process_C_Pack_IPAs_submissions
 	    summary
-	    echo "$method_name: All incorrect programs have been analyzed!"
+	    echo "$method_name: All incorrect programs of C-Pack-IPAs have been analyzed! $HW $MC"
 	fi
     fi
 fi

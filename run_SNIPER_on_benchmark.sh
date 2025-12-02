@@ -34,7 +34,7 @@ process_reference_implementations(){
 	    num_unroll=$(cat $initial_dir/$tests_dir/$lab/$ex/$ex.unwind)
 	    total=$((total+1))
 	    mkdir -p $d
-	    runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./SNIPER.sh -i $progs/$lab/$ex".c" -cp -e $lab/$ex -nu $num_unroll -o $d -to $TIMEOUT -v &
+	    runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./SNIPER.sh -i $progs/$lab/$ex".c" -cp -e $lab/$ex -nu $num_unroll -o $d -to $TIMEOUT -v $other_flags &
 	done
 	wait
     done
@@ -61,10 +61,10 @@ process_C_Pack_IPAs_submissions(){
 		    mkdir -p $d/$p
 		    if [[ $REPR_SUBSET == 0 ]];
 		    then
-			runsolver/src/runsolver -o $d/$p/run.o -w $d/$p/watcher.w -v $d/$p/var.v -W $TIMEOUT  --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./SNIPER.sh -i $s -e $lab/$ex -nu $num_unroll -o $d/$p -v $INST_FLAGS -to $TIMEOUT &
+			runsolver/src/runsolver -o $d/$p/run.o -w $d/$p/watcher.w -v $d/$p/var.v -W $TIMEOUT  --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./SNIPER.sh -i $s -e $lab/$ex -nu $num_unroll -o $d/$p -v $INST_FLAGS -to $TIMEOUT $other_flags &
 		    else
 			echo "Program: "$s
-			runsolver/src/runsolver -o $d/$p/run.o -w $d/$p/watcher.w -v $d/$p/var.v -W $TIMEOUT  --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./SNIPER.sh -i $s -e $lab/$ex -nu $num_unroll -o $d/$p -v $INST_FLAGS -to $TIMEOUT
+			runsolver/src/runsolver -o $d/$p/run.o -w $d/$p/watcher.w -v $d/$p/var.v -W $TIMEOUT  --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./SNIPER.sh -i $s -e $lab/$ex -nu $num_unroll -o $d/$p -v $INST_FLAGS -to $TIMEOUT $other_flags
 			break
 		     fi
 		done
@@ -83,7 +83,7 @@ process_TCAS_dataset(){
 	v_dir=$progs/$v
 	mkdir -p $d
 	echo "CFaults: Dealing with version $v"
-	runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT  --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./SNIPER.sh -i $v_dir/tcas.c -nu $num_unroll -t -o $d -to $TIMEOUT -v
+	runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT  --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./SNIPER.sh -i $v_dir/tcas.c -nu $num_unroll -t -o $d -to $TIMEOUT -v $other_flags
 	return
     fi
     
@@ -93,7 +93,7 @@ process_TCAS_dataset(){
 	d=$inst_progs/$v
 	mkdir -p $d
 	echo "SNIPER: Dealing with version $v"
-	runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT  --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./SNIPER.sh -i $v_dir/tcas.c -nu $num_unroll -t -o $d -to $TIMEOUT -v
+	runsolver/src/runsolver -o $d/run.o -w $d/watcher.w -v $d/var.v -W $TIMEOUT  --vsize-limit $MEMOUT --rss-swap-limit $MEMOUT --timestamp ./SNIPER.sh -i $v_dir/tcas.c -nu $num_unroll -t -o $d -to $TIMEOUT -v $other_flags
 	total=$((total+1))
     done	
 }
@@ -151,6 +151,7 @@ CPACKIPAS=1
 TCAS=0
 CORRECT_PROG=0
 REPR_SUBSET=0
+other_flags=""
 while [[ $# -gt 0 ]]
 do
 key="$1"
@@ -165,6 +166,16 @@ case $key in
 	    CORRECT_PROG=1
 	    shift
     ;;
+    -hw|--hierarchical_weights)
+	    other_flags=$other_flags" -hw"
+	    HW="--HierarchicalWeights"
+	    shift
+    ;;    
+    -mc|--max_coverage)
+	    other_flags=$other_flags" --max_coverage "
+	    MC="--max_coverage"
+	    shift
+    ;;    
     -rs|--repr_subset)
 	    REPR_SUBSET=1
 	    echo "Checking only a subset of the evaluation benchmark!"	
@@ -187,14 +198,17 @@ case $key in
 	    shift
     ;;    
     -h|--help)
-	echo "USAGE: $0 [-e|--enum_all] [-c|--cpack_ipas] [-t|--tcas] [-rs|--repr_subset] [-to|--timeout] [-h|--help]
+	echo "USAGE: $0 [-e|--enum_all] [-c|--cpack_ipas] [-t|--tcas] [-hw|--hierarchical_weights] [-mc|--max_coverage] [-rs|--repr_subset] [-to|--timeout] [-v|--verbose] [-h|--help]
 
     	Options:
 	--> -c|--cpack_ipas -- to use C-Pack-IPAs dataset (Default).
 	--> -t|--tcas -- to run SNIPER on TCAS benchmark.
-	--> -cp|--correct_progs -- to run SNIPER on correct programs. With this option, SNIPER uses the entire test suite.	
+	--> -cp|--correct_progs -- to run SNIPER on correct programs. With this option, SNIPER uses the entire test suite.
+        --> -hw|--hierarchical_weights -- Uses hierarchical weights based on the program's AST for the weights of the relaxation variables in the MaxSAT formula.
+	--> -mc|--max_coverage -- Maps each statement S to every other statement that is going to be executed if S is executed. NOTE that this may compromise the minimality of the reported diagnoses.
 	--> -rs|--repr_subset -- Runs CFaults only on a representative subset of the chosen benchmark.
 	--> -to|--timeout 3600s -- to specify the timeout for CBMC, RC2, in seconds. The default is 3600s.
+	--> -v|--verbose -- Turns on verbosity mode.
 	--> -h|--help -- to print this message"
 	exit
     shift
@@ -212,42 +226,42 @@ done
 
 if [[ $CORRECT_PROG == 1 ]];
 then
-    echo "SNIPER: Checking the reference implementations"
+    echo "SNIPER: Checking the reference implementations of C-Pack-IPAs $HW $MC"
     progs=$dataset/"reference_implementations"
-    inst_progs=$tmp_dir/"C-Pack-IPAs/reference_implementations/SNIPER"
+    inst_progs=$tmp_dir/"C-Pack-IPAs$HW$MC/reference_implementations/SNIPER"
     process_reference_implementations
     echo
     echo
 
-    echo "SNIPER: Checking the correct programs"
+    echo "SNIPER: Checking the correct programs of C-Pack-IPAs $HW $MC"
     progs=$dataset/"correct_submissions"
-    inst_progs=$tmp_dir/"C-Pack-IPAs/correct_submissions/SNIPER"
+    inst_progs=$tmp_dir/"C-Pack-IPAs$HW$MC/correct_submissions/SNIPER"
     INST_FLAGS="-cp"
     process_C_Pack_IPAs_submissions
     echo
     echo
     
     summary
-    echo "SNIPER: Computations on the correct programs are over."
+    echo "SNIPER: Computations on the correct programs of C-Pack-IPAs are over! $HW $MC"
 else
     if [[ $TCAS == 1 ]];
     then
 	dataset_dir="tcas"
 	initial_dir=$(pwd)
-	echo "SNIPER: Checking the TCAS dataset"	
+	echo "SNIPER: Checking the TCAS dataset $HW $MC"	
 	progs=$dataset_dir/"versions"
-	inst_progs=$tmp_dir/"tcas/SNIPER"
+	inst_progs=$tmp_dir/"tcas$HW$MC/SNIPER"
 	process_TCAS_dataset
 	summary 
-	echo "SNIPER: Computations on the TCAS dataset are over."
+	echo "SNIPER: Computations on the TCAS dataset are over! $HW $MC"
     else
-	echo "SNIPER: Checking all incorrect submissions"
+	echo "SNIPER: Checking all incorrect submissions of C-Pack-IPAs $HW $MC"
 	progs=$dataset/"semantically_incorrect_submissions"
-	inst_progs=$tmp_dir/"C-Pack-IPAs/incorrect_submissions/SNIPER"
+	inst_progs=$tmp_dir/"C-Pack-IPAs$HW$MC/incorrect_submissions/SNIPER"
 	INST_FLAGS=""
 	process_C_Pack_IPAs_submissions
 	summary 
-	echo "SNIPER: All incorrect programs have been analyzed!"
+	echo "SNIPER: All incorrect programs of C-Pack-IPAs have been analyzed! $HW $MC"
     fi
 fi
 

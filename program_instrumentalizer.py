@@ -1258,7 +1258,7 @@ def get_complete_map_to_students_statements(coord, map_stu_stmts, num_unroll, la
             print(last_vars[-1], new_map[last_vars[-1]])
     return new_map
 
-def instrument_file(input_file, output_file, num_unroll, path_map_stu_insts, second_step_vars=None, hierarchical_weights=False, bug_assist=False, verbose=False):
+def instrument_file(input_file, output_file, num_unroll, path_map_stu_insts, second_step_vars=None, hierarchical_weights=False, bug_assist=False, max_coverage=False, verbose=False):
     output_file, sincludes, includes = make_output_dir(input_file, output_file)#, logfilename, loglibpath)
     if second_step_vars:
         second_step_vars = load_dict(second_step_vars)
@@ -1275,14 +1275,15 @@ def instrument_file(input_file, output_file, num_unroll, path_map_stu_insts, sec
     v = c_ast.NodeVisitor()
     v.visit(ast)
     # ast.show()
-    # v2 = FunctionInlineVisitor(args.verbose)
-    # ast = v2.visit(ast)
-    # one_line_functions = v2.map_2_initial_lines
+    if not max_coverage:
+        v2 = FunctionInlineVisitor(verbose)
+        _ = v2.visit(ast)
+        one_line_functions = v2.map_2_initial_lines
+    else:
+        v = FunctionCallInfoVisitor(verbose=verbose)
+        _ = v.visit(ast)    
+        one_line_functions = v.callsite_to_lines # used to be one for one-line functions, now maps all lines executed by a function call
     # # print("One Line Functions:", one_line_functions)
-    # # ast.show()
-    v = FunctionCallInfoVisitor(verbose=verbose)
-    _ = v.visit(ast)    
-    one_line_functions = v.callsite_to_lines # used to be one for one-line functions, now maps all lines executed by a function call
     # # ast.show()
     # # exit()
     v = ProgramUnrollerVisitor(inputs, outputs)
@@ -1320,7 +1321,8 @@ def parser():
     parser.add_argument('--test_dir', help='Test dir. If none, C-Pack-IPAs\' test suit is used.')
     parser.add_argument('--traces_dir', help='Traces dir. If none, the entire test suite of TCAS will be used.')            
     parser.add_argument('-upt', '--use_passed_tests', action='store_true', default=False, help='Unrolls the program also with the input and output values for passed tests.')
-    parser.add_argument('-ba', '--bug_assist', action='store_true', default=False, help='Instrumentalizes for BugAssist (Does not introduce any nondeterminism).')    
+    parser.add_argument('-ba', '--bug_assist', action='store_true', default=False, help='Instrumentalizes for BugAssist (Does not introduce any nondeterminism).')
+    parser.add_argument('-mc', '--max_coverage', action='store_true', default=False, help='Maps each statements S to every other statement that is going to be executed if S is executed. NOTE that this may compromise the minimality of the reported diagnoses.')        
     parser.add_argument('-v', '--verbose', action='store_true', default=False, help='Prints debugging information.')
     args = parser.parse_args(argv[1:])
     return args
@@ -1334,5 +1336,5 @@ if __name__ == '__main__':
     if args.verbose:
         print(inputs)
         print(outputs)
-    instrument_file(args.inc_prog, args.output_prog, args.num_unroll, args.map_stu_insts, args.second_step_vars, args.hierarchical_weights, args.bug_assist, verbose=args.verbose) 
+    instrument_file(args.inc_prog, args.output_prog, args.num_unroll, args.map_stu_insts, args.second_step_vars, args.hierarchical_weights, args.bug_assist, args.max_coverage, verbose=args.verbose) 
     

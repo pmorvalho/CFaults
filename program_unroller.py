@@ -844,7 +844,7 @@ class ProgramUnrollerVisitor(ASTVisitor):
         #print('******************  Something else ************')
         return node
         
-def instrument_file(input_file, output_file, assertions, verbose):
+def instrument_file(input_file, output_file, assertions, max_coverage=False, verbose=False):
     output_file, sincludes, includes = make_output_dir(input_file, output_file)#, logfilename, loglibpath)
     try:
         ast = parse_file(output_file, use_cpp=True,
@@ -858,10 +858,14 @@ def instrument_file(input_file, output_file, assertions, verbose):
     v = c_ast.NodeVisitor()
     v.visit(ast)
     # ast.show()
-    # v2 = FunctionInlineVisitor(args.verbose)
-    # ast = v2.visit(ast)
-    v2 = FunctionCallInfoVisitor(verbose=verbose)
-    ast = v2.visit(ast)        
+    if not max_coverage:
+        v2 = FunctionInlineVisitor(verbose)
+        _ = v2.visit(ast)
+        one_line_functions = v2.map_2_initial_lines
+    else:
+        v = FunctionCallInfoVisitor(verbose=verbose)
+        _ = v.visit(ast)    
+        one_line_functions = v.callsite_to_lines # used to be one for one-line functions, now maps all lines executed by a function call    
     # exit()
     # v = VariablesVisitor()
     v = ProgramUnrollerVisitor(inputs, outputs, assertions, verbose)
@@ -884,6 +888,7 @@ def parser():
     parser.add_argument('-td', '--test_dir', help='Test dir', default="C-Pack-IPAs/tests")
     parser.add_argument('--traces_dir', help='Traces dir. If none, the entire test suite of TCAS will be used.')                
     parser.add_argument('-upt', '--use_passed_tests', action='store_true', default=False, help='Unrolls the program also with the input and output values for passed tests.')
+    parser.add_argument('-mc', '--max_coverage', action='store_true', default=False, help='Maps each statement S to every other statement that is going to be executed if S is executed.')            
     parser.add_argument('-v', '--verbose', action='store_true', default=False, help='Prints debugging information.')
     args = parser.parse_args(argv[1:])
     return args
@@ -901,7 +906,7 @@ if __name__ == '__main__':
     if args.verbose:
         print(inputs)
         print(outputs)
-    instrument_file(args.inc_prog, args.output_prog, not args.no_assertions, args.verbose) 
+    instrument_file(args.inc_prog, args.output_prog, not args.no_assertions, args.max_coverage, args.verbose) 
     
 
 

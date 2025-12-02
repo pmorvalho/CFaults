@@ -202,7 +202,7 @@ instrumentalization_step(){
     fi
     if [[ $CORRECT_PROG == 1 ]];
     then
-	tests_2_use=" -upt -hw "
+	tests_2_use=" -upt $HW $MAX_COVERAGE "
 	if [[ $TCAS == 1 ]];
 	then
 	    tests_2_use=$tests_2_use" --test_dir $dataset_dir --traces_dir $traces_dir/$p "
@@ -212,7 +212,7 @@ instrumentalization_step(){
     else
 	if [[ $TCAS == 1 ]];
 	then
-	    tests_2_use="--test_dir $dataset_dir --traces_dir $traces_dir/$p" # -hw "
+	    tests_2_use="--test_dir $dataset_dir --traces_dir $traces_dir/$p $HW $MAX_COVERAGE "
 	else
 	    init_check=$(bash check_unrolled_tests.sh $prog $dataset_dir/tests/$IPA 2> err.txt | grep -v "timeout" )
             if [[ -f err.txt ]];
@@ -228,7 +228,7 @@ instrumentalization_step(){
 		echo 
 		exit
 	    fi
-	    tests_2_use="-e $IPA -t "$init_check" -hw"
+	    tests_2_use="-e $IPA -t "$init_check" $HW $MAX_COVERAGE"
 	fi
     fi
     python3 program_instrumentalizer.py -ip $prog -o $new_p $tests_2_use -msi $stmts_map -nu $NUM_UNROLL $ss_vars >& $d/$p.pi-out
@@ -441,6 +441,14 @@ case $key in
 	    dataset_dir="iscas85-mobs"
 	    shift
     ;;    
+    -hw|--hierarchical_weights)
+	    HW="-hw"
+	    shift
+    ;;    
+    -mc|--max_coverage)
+	    MAX_COVERAGE=" --max_coverage "
+	    shift
+    ;;    
     -nu|--num_unroll)
 	    NUM_UNROLL=$2
 	    shift
@@ -478,7 +486,7 @@ case $key in
 	    shift
     ;;    
     -h|--help)
-	echo "USAGE: $0 [-cp|--correct_progs] [-e|--enum_all_non_maxsat_solutions] [-ipa|--ipa labX/exY] [-o|--output_dir out_dir/] [-ss|--second_step] [-c|--cpack_ipas] [-t|--tcas] [--iscas] [-td|--test_dir dir/] [-to|--timeout] [-v|--verbose] [-h|--help] [-i|--input program.c] 
+	echo "USAGE: $0 [-cp|--correct_progs] [-e|--enum_all_non_maxsat_solutions] [-hw|--hierarchical_weights] [-ipa|--ipa labX/exY] [-o|--output_dir out_dir/] [-ss|--second_step] [-mc|--max_coverage] [-c|--cpack_ipas] [-t|--tcas] [--iscas] [-td|--test_dir dir/] [-to|--timeout] [-v|--verbose] [-h|--help] [-i|--input program.c] 
     	Options:
 	--> -c|--cpack_ipas -- to use C-Pack-IPAs dataset (Default).
 	--> -t|--tcas -- to run CFaults on TCAS benchmark.
@@ -487,6 +495,8 @@ case $key in
 0	--> -a|--enum_all_non_maxsat_solutions -- (ATTENTION) This flag enumerates all the diagnoses of the formula, EVEN the ones that are not MaxSAT solutions, i.e., with non-optimum cost.
 	--> -e|--ipa labX/exY -- The name of C-Pack-IPA's lab and exercise. E.g. lab02/ex01
 	--> -o|--output_dir out_dir/  -- path to output directory.
+        --> -hw|--hierarchical_weights -- Uses hierarchical weights based on the program's AST for the weights of the relaxation variables in the MaxSAT formula.
+	--> -mc|--max_coverage -- Maps each statement S to every other statement that is going to be executed if S is executed. NOTE that this may compromise the minimality of the reported diagnoses.
 	--> -nu|--num_unroll NUM  -- Number to unroll the program's loops/functions. E.g. -nu 3.
 	--> -ss|--second_step -- Instrumentalizes the programs a second time introducing nondeterminism.
 	--> -td|--test_dir test_dir/ -- to specify the path to the test suite

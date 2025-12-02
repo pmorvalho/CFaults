@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-#Title			: run_all.sh
-#Usage			: bash run_all.sh
+#Title			: run_subset.sh
+#Usage			: bash run_subset.sh
 #Author			: pmorvalho
 #Date			: June 20, 2024
 #Description		: This scripts executes all the commands used for CFaults (FM 2024 paper) evaluation using a representative subset of each benchmark. 
@@ -28,23 +28,23 @@ echo
 echo
 echo "===== TCAS ====="
 echo
-time bash run_CFaults_on_benchmark.sh --tcas  --repr_subset --timeout $TIMEOUT | tee logs/CFaults-TCAS.log
+time bash run_CFaults_on_benchmark.sh --tcas -hw --repr_subset --timeout $TIMEOUT | tee logs/CFaults-TCAS.log
 
 # run CFaults on C-Pack-IPAs
 echo
 echo "===== C-Pack-IPAs ====="
 echo
-time bash run_CFaults_on_benchmark.sh --repr_subset --timeout $TIMEOUT | tee logs/CFaults-CPackIPAs.log
+time bash run_CFaults_on_benchmark.sh -hw --repr_subset --timeout $TIMEOUT | tee logs/CFaults-CPackIPAs.log
 
 # CFaults-Refined
 echo
 echo "------------------ CFaults-Refined ------------------"
 echo
 # run CFaults-Refined on TCAS
-time bash run_CFaults_on_benchmark.sh --tcas -ss --repr_subset --timeout $TIMEOUT | tee logs/CFaults-TCAS.log
+time bash run_CFaults_on_benchmark.sh -hw --tcas -ss --repr_subset --timeout $TIMEOUT | tee logs/CFaults-TCAS.log
 
 # run CFaults-Refined on C-Pack-IPAs
-time bash run_CFaults_on_benchmark.sh -ss --repr_subset --timeout $TIMEOUT | tee logs/CFaults-CPackIPAs.log
+time bash run_CFaults_on_benchmark.sh -hw -ss --repr_subset --timeout $TIMEOUT | tee logs/CFaults-CPackIPAs.log
 
 # BugAssist
 echo
@@ -54,13 +54,13 @@ echo
 echo
 echo "===== TCAS ====="
 echo
-time bash run_BugAssist_on_benchmark.sh --tcas  --repr_subset --timeout $TIMEOUT | tee logs/BugAssist-TCAS.log
+time bash run_BugAssist_on_benchmark.sh -hw --tcas  --repr_subset --timeout $TIMEOUT | tee logs/BugAssist-TCAS.log
 
 # run BugAssist on C-Pack-IPAs
 echo
 echo "===== C-Pack-IPAs ====="
 echo
-time bash run_BugAssist_on_benchmark.sh --repr_subset --timeout $TIMEOUT | tee logs/BugAssist-CPackIPAs.log
+time bash run_BugAssist_on_benchmark.sh -hw --repr_subset --timeout $TIMEOUT | tee logs/BugAssist-CPackIPAs.log
 
 # SNIPER
 echo
@@ -70,13 +70,13 @@ echo
 echo
 echo "===== TCAS ====="
 echo
-time bash run_SNIPER_on_benchmark.sh --tcas --repr_subset --timeout $TIMEOUT | tee logs/SNIPER-TCAS.log
+time bash run_SNIPER_on_benchmark.sh -hw --tcas --repr_subset --timeout $TIMEOUT | tee logs/SNIPER-TCAS.log
 
 # run SNIPER on C-Pack-IPAs
 echo
 echo "===== C-Pack-IPAs ====="
 echo
-time bash run_SNIPER_on_benchmark.sh --repr_subset --timeout $TIMEOUT | tee logs/SNIPER-CPackIPAs.log
+time bash run_SNIPER_on_benchmark.sh -hw --repr_subset --timeout $TIMEOUT | tee logs/SNIPER-CPackIPAs.log
 
 echo
 echo "------------------ DEALING WITH RESULTS ------------------"
